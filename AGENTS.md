@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Keep the marketing pages public and place the SEO workspace under `/app` with one shared, auth-aware shell, preserving public discoverability without exposing private work.
+- Store user profiles and SEO records in Lovable Cloud with owner-scoped row policies; keep workspace-wide AI access blocks in persistent server-only state so denials survive sessions and restarts.
