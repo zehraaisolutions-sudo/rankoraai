@@ -92,6 +92,50 @@ export type Database = {
           },
         ]
       }
+      competitor_analyses: {
+        Row: {
+          analysis: Json
+          competitor_content: string
+          competitor_url: string
+          created_at: string
+          id: string
+          own_content: string
+          target_keyword: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          analysis?: Json
+          competitor_content?: string
+          competitor_url?: string
+          created_at?: string
+          id?: string
+          own_content?: string
+          target_keyword?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          analysis?: Json
+          competitor_content?: string
+          competitor_url?: string
+          created_at?: string
+          id?: string
+          own_content?: string
+          target_keyword?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "competitor_analyses_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       content_projects: {
         Row: {
           created_at: string

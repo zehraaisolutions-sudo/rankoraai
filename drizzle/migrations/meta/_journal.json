@@ -8,6 +8,13 @@
       "when": 1794892176477,
       "tag": "0000_create_rankora_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795510980789,
+      "tag": "0001_create_competitor_analyses",
+      "breakpoints": true
     }
   ]
 }

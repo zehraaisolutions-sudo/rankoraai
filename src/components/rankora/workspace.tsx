@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -27,11 +27,12 @@ import { BrandMark } from "./brand";
 
 type WorkspaceUser = { id: string; email?: string; user_metadata?: Record<string, unknown> };
 type Page = "overview" | "writer" | "keywords" | "optimizer" | "competitors" | "projects" | "reports" | "settings";
+type WorkspacePath = "/app/overview" | "/app/writer" | "/app/keywords" | "/app/optimizer" | "/app/competitors" | "/app/projects" | "/app/reports" | "/app/settings";
 type Project = Tables<"content_projects">;
 type Article = Tables<"articles">;
 type Report = Tables<"optimization_reports">;
 
-const navItems: { id: Page; label: string; path: string; icon: typeof LayoutDashboard }[] = [
+const navItems: { id: Page; label: string; path: WorkspacePath; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Overview", path: "/app/overview", icon: LayoutDashboard },
   { id: "writer", label: "AI Article Writer", path: "/app/writer", icon: Sparkles },
   { id: "keywords", label: "Keyword Research", path: "/app/keywords", icon: Search },
@@ -158,13 +159,14 @@ export function WorkspaceLayout() {
   if (!sessionReady) return <div className="grid min-h-screen place-items-center bg-background"><LoaderCircle className="size-6 animate-spin text-brand" aria-label="Loading your workspace" /></div>;
 
   const activeNav = navItems.find((item) => currentPath === item.path) ?? navItems[0];
+  const workspaceData = useMemo<WorkspaceData>(() => ({ user: user!, displayName, setDisplayName, projects, setProjects, articles, setArticles, reports, setReports }), [user, displayName, projects, articles, reports]);
 
   return <div className="min-h-screen bg-background">
     <aside className="fixed inset-y-0 left-0 z-20 hidden w-[228px] flex-col border-r border-border bg-card lg:flex">
       <div className="flex h-[63px] items-center border-b border-border px-5"><Link to="/app/overview" aria-label="Rankora AI workspace"><BrandMark /></Link></div>
       <div className="px-4 pb-2 pt-6 text-[10px] font-semibold uppercase text-muted-foreground">Workspace</div>
       <nav className="space-y-1 px-2" aria-label="Workspace navigation">
-        {navItems.map(({ id, label, path, icon: Icon }) => <Link key={id} to={path as never} onClick={() => setMobileNavOpen(false)} className={`flex h-9 items-center gap-3 rounded px-3 text-[13px] font-medium transition-colors ${currentPath === path ? "bg-brand-soft text-brand" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}><Icon className="size-4" />{label}</Link>)}
+        {navItems.map(({ id, label, path, icon: Icon }) => <Link key={id} to={path} onClick={() => setMobileNavOpen(false)} className={`flex h-9 items-center gap-3 rounded px-3 text-[13px] font-medium transition-colors ${currentPath === path ? "bg-brand-soft text-brand" : "text-muted-foreground hover:bg-secondary hover:text-foreground"}`}><Icon className="size-4" />{label}</Link>)}
       </nav>
       <div className="mt-auto border-t border-border p-3">
         <div className="mb-2 rounded bg-teal-soft px-3 py-2.5"><div className="flex items-center gap-2 text-xs font-semibold text-teal"><ShieldCheck className="size-3.5" />Your work stays yours</div><p className="mt-1 text-[10px] leading-4 text-muted-foreground">Saved to your private Rankora workspace.</p></div>
@@ -175,13 +177,13 @@ export function WorkspaceLayout() {
     <div className="min-w-0 lg:pl-[228px]">
       <header className="sticky top-0 z-10 flex h-[63px] items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur sm:px-6">
         <Button variant="ghost" size="icon" className="shrink-0 lg:hidden" aria-label="Open navigation" onClick={() => setMobileNavOpen((open) => !open)}>{mobileNavOpen ? <X /> : <Menu />}</Button>
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-xs text-muted-foreground"><span className="hidden sm:inline">Workspace</span><ChevronRight className="hidden size-3 sm:inline" /><span className="truncate font-medium text-foreground">{activeNav.label}</span></div>
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-xs text-muted-foreground"><span className="hidden sm:inline">Workspace</span><ChevronRight className="hidden size-3 sm:inline" /><span className="truncate font-medium text-foreground">{activeNav.label}</span></div>
         <div className="flex items-center gap-2"><span className="hidden items-center gap-1.5 text-[11px] text-muted-foreground sm:flex"><span className="size-1.5 rounded-full bg-positive" /> Private workspace</span><Button asChild size="sm" className="h-8 gap-1.5 px-3"><Link to="/app/writer"><Plus className="size-3.5" /><span className="hidden sm:inline">New article</span><span className="sm:hidden">New</span></Link></Button></div>
       </header>
-      {mobileNavOpen && <nav className="absolute z-30 grid w-full grid-cols-2 gap-1 border-b border-border bg-card p-3 shadow-md lg:hidden" aria-label="Mobile workspace navigation">{navItems.map(({ id, label, path, icon: Icon }) => <Link key={id} to={path as never} onClick={() => setMobileNavOpen(false)} className={`flex items-center gap-2 rounded px-3 py-2.5 text-xs ${currentPath === path ? "bg-brand-soft font-semibold text-brand" : "text-muted-foreground hover:bg-secondary"}`}><Icon className="size-4 shrink-0" /><span>{label}</span></Link>)}</nav>}
+      {mobileNavOpen && <nav className="absolute z-30 grid w-full grid-cols-2 gap-1 border-b border-border bg-card p-3 shadow-md lg:hidden" aria-label="Mobile workspace navigation">{navItems.map(({ id, label, path, icon: Icon }) => <Link key={id} to={path} onClick={() => setMobileNavOpen(false)} className={`flex items-center gap-2 rounded px-3 py-2.5 text-xs ${currentPath === path ? "bg-brand-soft font-semibold text-brand" : "text-muted-foreground hover:bg-secondary"}`}><Icon className="size-4 shrink-0" /><span>{label}</span></Link>)}</nav>}
 
       <main className="mx-auto min-h-[calc(100vh-64px)] max-w-[1440px] px-4 py-7 sm:px-6 sm:py-8 lg:px-8">
-        {!user ? <SignInRequired /> : !profileReady ? <div className="grid min-h-72 place-items-center"><LoaderCircle className="size-6 animate-spin text-brand" /></div> : <Outlet context={{ user, displayName, setDisplayName, projects, setProjects, articles, setArticles, reports, setReports }} />}
+        {!user ? <SignInRequired /> : !profileReady ? <div className="grid min-h-72 place-items-center"><LoaderCircle className="size-6 animate-spin text-brand" /></div> : <WorkspaceContext.Provider value={workspaceData}><Outlet /></WorkspaceContext.Provider>}
       </main>
     </div>
   </div>;
@@ -199,22 +201,12 @@ type WorkspaceData = {
   setReports: (reports: Report[]) => void;
 };
 
-function useWorkspaceData(): WorkspaceData {
-  const context = useRouterState({ select: (state) => state.matches.at(-1)?.context as WorkspaceData | undefined });
-  // Router context does not pass Outlet child context; the shared data lives in a safe browser singleton hook below.
-  return context ?? useWorkspaceStore();
-}
+const WorkspaceContext = createContext<WorkspaceData | null>(null);
 
-let workspaceSnapshot: WorkspaceData | null = null;
-function useWorkspaceStore() {
-  const [snapshot, setSnapshot] = useState<WorkspaceData>(() => workspaceSnapshot ?? {
-    user: { id: "" }, displayName: "", setDisplayName: () => {}, projects: [], setProjects: () => {}, articles: [], setArticles: () => {}, reports: [], setReports: () => {},
-  });
-  useEffect(() => {
-    const timer = window.setInterval(() => { if (workspaceSnapshot) setSnapshot(workspaceSnapshot); }, 200);
-    return () => window.clearInterval(timer);
-  }, []);
-  return snapshot;
+function useWorkspaceData(): WorkspaceData {
+  const context = useContext(WorkspaceContext);
+  if (!context) throw new Error("Workspace pages must render within the Rankora workspace.");
+  return context;
 }
 
 function SignInRequired() {
@@ -227,7 +219,9 @@ function PageHeader({ page, eyebrow, trailing }: { page: Page; eyebrow?: string;
 }
 
 function Metric({ icon: Icon, label, value, note, accent = "brand" }: { icon: typeof BarChart3; label: string; value: string | number; note: string; accent?: string }) {
-  return <div className="min-w-0 border border-border bg-card p-4"><div className="flex items-start justify-between gap-2"><p className="truncate text-xs font-medium text-muted-foreground">{label}</p><Icon className={`size-4 shrink-0 text-${accent}`} /></div><p className="mt-5 font-display text-2xl font-bold tabular-nums">{value}</p><p className="mt-1 truncate text-[10px] text-muted-foreground">{note}</p></div>;
+  const colors = { brand: "text-brand", teal: "text-teal", positive: "text-positive", warning: "text-warning" };
+  const color = colors[accent as keyof typeof colors] ?? colors.brand;
+  return <div className="min-w-0 border border-border bg-card p-4"><div className="flex items-start justify-between gap-2"><p className="truncate text-xs font-medium text-muted-foreground">{label}</p><Icon className={`size-4 shrink-0 ${color}`} /></div><p className="mt-5 font-display text-2xl font-bold tabular-nums">{value}</p><p className="mt-1 truncate text-[10px] text-muted-foreground">{note}</p></div>;
 }
 
 function Overview({ data, onCreateProject }: { data: WorkspaceData; onCreateProject: () => void }) {
