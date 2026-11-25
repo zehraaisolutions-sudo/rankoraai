@@ -69,3 +69,11 @@ export const generateArticle = createServerFn({ method: "POST" })
     }
     throw new Error("The writing service is temporarily busy. Please try your saved request again shortly.");
   });
+
+export const getAiGatewayStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin.from("ai_gateway_state").select("state, safe_message").eq("id", "workspace").maybeSingle();
+    return data ?? { state: "active", safe_message: "" };
+  });
