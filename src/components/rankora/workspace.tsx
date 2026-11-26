@@ -1,14 +1,14 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ChangeEvent, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  ArrowDown, ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUp, BarChart3, BookOpen,
+  ArrowDownToLine, ArrowLeft, ArrowRight, BarChart3,
   Check, CheckCheck, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Clock,
   Copy, Ellipsis, FilePlus2, FileText, Filter, FolderKanban, Gauge, Globe2,
-  HelpCircle, LayoutDashboard, Lightbulb, LoaderCircle, LogOut, Menu, MoreHorizontal,
-  PanelLeftClose, Plus, RefreshCw, Search, Settings2, ShieldCheck, SlidersHorizontal,
-  Sparkles, Target, Trash2, TrendingUp, WandSparkles, X, ExternalLink, Send,
+  LayoutDashboard, Lightbulb, LoaderCircle, LogOut, Menu, Plus, RefreshCw, Search,
+  Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Target, Trash2, TrendingUp,
+  WandSparkles, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -19,9 +19,10 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { generateArticle } from "@/lib/generate-article.functions";
+import { generateArticle, getAiGatewayStatus } from "@/lib/generate-article.functions";
 import { scoreContent, type SeoScore } from "@/lib/seo-scoring";
 import { BrandMark } from "./brand";
 
@@ -74,7 +75,7 @@ function StatusPill({ status }: { status: string }) {
     optimized: "bg-teal-soft text-teal",
     published: "bg-secondary text-foreground",
   };
-  return <span className={`inline-flex items-center rounded-sm px-2 py-1 text-[10px] font-semibold ${variants[status] ?? variants.draft}`}>{status.replaceAll("_", " ")}</span>;
+  return <span className={`inline-flex items-center rounded-sm px-2 py-1 text-[10px] font-semibold ${variants[status] ?? variants["draft"]}`}>{status.replaceAll("_", " ")}</span>;
 }
 
 function Field({ label, children, helper }: { label: string; children: ReactNode; helper?: string }) {
@@ -128,9 +129,9 @@ export function WorkspaceLayout() {
       ]);
       if (!alive) return;
       if (profile) {
-        setDisplayName(profile.display_name || String(user.user_metadata?.display_name ?? user.user_metadata?.full_name ?? ""));
+        setDisplayName(profile.display_name || String(user.user_metadata?.["display_name"] ?? user.user_metadata?.["full_name"] ?? ""));
       } else {
-        const initialName = String(user.user_metadata?.display_name ?? user.user_metadata?.full_name ?? "");
+        const initialName = String(user.user_metadata?.["display_name"] ?? user.user_metadata?.["full_name"] ?? "");
         await supabase.from("profiles").upsert({ user_id: user.id, display_name: initialName });
         if (!alive) return;
         setDisplayName(initialName);
@@ -161,7 +162,7 @@ export function WorkspaceLayout() {
 
   if (!sessionReady) return <div className="grid min-h-screen place-items-center bg-background"><LoaderCircle className="size-6 animate-spin text-brand" aria-label="Loading your workspace" /></div>;
 
-  const activeNav = navItems.find((item) => currentPath === item.path) ?? navItems[0];
+  const activeNav = navItems.find((item) => currentPath === item.path) ?? { id: "overview" as Page, label: "Overview", path: "/app/overview" as WorkspacePath, icon: LayoutDashboard };
 
   return <div className="min-h-screen bg-background">
     <aside className="fixed inset-y-0 left-0 z-20 hidden w-[228px] flex-col border-r border-border bg-card lg:flex">
@@ -172,7 +173,7 @@ export function WorkspaceLayout() {
       </nav>
       <div className="mt-auto border-t border-border p-3">
         <div className="mb-2 rounded bg-teal-soft px-3 py-2.5"><div className="flex items-center gap-2 text-xs font-semibold text-teal"><ShieldCheck className="size-3.5" />Your work stays yours</div><p className="mt-1 text-[10px] leading-4 text-muted-foreground">Saved to your private Rankora workspace.</p></div>
-        <div className="flex items-center gap-2.5 rounded px-2 py-2"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-semibold text-brand">{(displayName || user?.email || "R").slice(0, 1).toUpperCase()}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">{displayName || "My workspace"}</span><span className="block truncate text-[10px] text-muted-foreground">{user?.email}</span></span><button className="grid size-8 shrink-0 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground" title="Sign out" aria-label="Sign out" onClick={() => void signOut()}><LogOut className="size-4" /></button></div>
+        <div className="flex items-center gap-2.5 rounded px-2 py-2"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-semibold text-brand">{(displayName || user?.email || "R").slice(0, 1).toUpperCase()}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold">{displayName || "My workspace"}</span><span className="block truncate text-[10px] text-muted-foreground">{user?.email}</span></span><Button variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground hover:bg-secondary hover:text-foreground" title="Sign out" aria-label="Sign out" onClick={() => void signOut()}><LogOut className="size-4" /></Button></div>
       </div>
     </aside>
 
@@ -338,8 +339,7 @@ function ArticleWriter({ data }: { data: WorkspaceData }) {
     return () => window.clearTimeout(timer);
   }, [articleId, dirty, title, keyword, metaDescription, slug, content, data]);
 
-  async function generate(event: FormEvent) {
-    event.preventDefault();
+  async function generate() {
     if (keyword.trim().length < 2 || topic.trim().length < 5) { toast.error("Add a target keyword and a more detailed article topic."); return; }
     setGenerating(true);
     try {
@@ -385,7 +385,7 @@ function ArticleWriter({ data }: { data: WorkspaceData }) {
 
   return <><PageHeader page="writer" eyebrow="YOUR NEXT RANKING OPPORTUNITY" trailing={<div className="flex flex-wrap gap-2">{content && <Button variant="outline" size="sm" onClick={() => downloadText(`${slug.replace(/[^a-z0-9-]/gi, "-").replace(/^-+|-+$/g, "") || "rankora-article"}.md`, `# ${title}\n\n> ${metaDescription}\n\n${content}\n`)} className="gap-2"><ArrowDownToLine className="size-4" />Export .md</Button>}<Button onClick={() => void saveArticle()} disabled={saving || !content} size="sm" className="gap-2">{saving ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />}{articleId ? "Save changes" : "Save article"}</Button></div>} />
     <div className="grid items-start gap-5 xl:grid-cols-[340px_1fr]">
-      <form onSubmit={(event) => void generate(event)} className="space-y-4 border border-border bg-card p-4 sm:p-5">
+      <form onSubmit={(event) => { event.preventDefault(); void generate(); }} className="space-y-4 border border-border bg-card p-4 sm:p-5">
         <div className="flex items-center gap-2"><div className="grid size-8 place-items-center rounded bg-brand-soft text-brand"><Sparkles className="size-4" /></div><div><h2 className="text-sm font-semibold">Article brief</h2><p className="text-[10px] text-muted-foreground">Your writing direction</p></div></div>
         <Field label="Target keyword"><Input required minLength={2} maxLength={120} value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="e.g. beginner yoga routine" /></Field>
         <Field label="Article topic"><Input required minLength={5} maxLength={200} value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="What should this article help with?" /></Field>
@@ -398,7 +398,7 @@ function ArticleWriter({ data }: { data: WorkspaceData }) {
       </form>
 
       <div className="min-w-0 border border-border bg-card print-paper">
-        {content ? <><div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3"><div className="inline-flex items-center gap-2 text-xs font-semibold"><span className="size-1.5 rounded-full bg-positive" />Editable article</div><div className="flex items-center gap-1.5"><Badge variant="outline" className="text-[9px]">{content.trim().split(/\s+/).length.toLocaleString()} words</Badge><Button variant="ghost" size="icon" title="Copy article" aria-label="Copy article" onClick={() => { void navigator.clipboard.writeText(`# ${title}\n\n${content}`).then(() => toast.success("Article copied.")); }}><Copy /></Button><Button variant="ghost" size="icon" title="Regenerate article" aria-label="Generate a new version" disabled={generating} onClick={(event) => void generate(event as unknown as FormEvent)}><RefreshCw /></Button></div></div>
+        {content ? <><div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3"><div className="inline-flex items-center gap-2 text-xs font-semibold"><span className="size-1.5 rounded-full bg-positive" />Editable article</div><div className="flex items-center gap-1.5"><Badge variant="outline" className="text-[9px]">{content.trim().split(/\s+/).length.toLocaleString()} words</Badge><Button variant="ghost" size="icon" title="Copy article" aria-label="Copy article" onClick={() => { void navigator.clipboard.writeText(`# ${title}\n\n${content}`).then(() => toast.success("Article copied.")); }}><Copy /></Button><Button variant="ghost" size="icon" title="Regenerate article" aria-label="Generate a new version" disabled={generating} onClick={() => void generate()}><RefreshCw /></Button></div></div>
           <div className="space-y-4 p-4 sm:p-6"><Field label="SEO title"><Input value={title} maxLength={160} onChange={fieldChanged(setTitle)} /></Field><Field label="Meta description"><Textarea rows={2} maxLength={320} value={metaDescription} onChange={fieldChanged(setMetaDescription)} /><p className="text-right text-[10px] text-muted-foreground">{metaDescription.length}/160 recommended</p></Field><Field label="URL slug"><Input value={slug} maxLength={200} onChange={fieldChanged(setSlug)} /></Field><div className="border-t border-border pt-4"><Label htmlFor="article-body" className="text-xs font-semibold">Article content <span className="font-normal text-muted-foreground">· Markdown supported</span></Label><Textarea id="article-body" aria-label="Editable article content" className="mt-2 min-h-[460px] resize-y font-mono text-xs leading-6" value={content} onChange={fieldChanged(setContent)} /></div><div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"><div className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><ShieldCheck className="size-3.5 text-teal" />{articleId ? dirty ? "Saving your edits…" : "Saved · changes autosave" : "Save to a private project whenever you’re ready"}</div><Button onClick={() => void saveArticle()} disabled={saving} className="gap-2">{saving ? <LoaderCircle className="size-4 animate-spin" /> : <><CheckCheck className="size-4" />Save article</>}</Button></div></div>
         </> : <div className="flex min-h-[610px] flex-col items-center justify-center px-5 text-center"><div className="relative grid size-16 place-items-center rounded-md bg-brand-soft"><Sparkles className="size-7 text-brand" /><span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-teal text-background"><Plus className="size-3" /></span></div><h2 className="mt-4 text-lg font-semibold">Your next article starts here.</h2><p className="mt-2 max-w-sm text-xs leading-5 text-muted-foreground">Set a keyword and a reader-focused topic to create your first editable article.</p><div className="mt-6 max-w-xs border border-border bg-background px-4 py-3 text-left"><p className="text-[10px] font-semibold">Made for real readers</p><p className="mt-1 text-[10px] leading-5 text-muted-foreground">You’ll get an outline, metadata, a full draft, and questions your audience might ask.</p></div></div>}
       </div>
@@ -415,7 +415,8 @@ function KeywordResearch({ data }: { data: WorkspaceData }) {
   const [page, setPage] = useState(0);
   const [saving, setSaving] = useState<string | null>(null);
   const rows = useMemo(() => {
-    const filtered = demoKeywords.filter((row) => row.keyword.toLowerCase().includes(query.toLowerCase()) && (intent === "all" || row.intent.toLowerCase() === intent));
+    const normalizedQuery = query.toLowerCase().trim();
+    const filtered = demoKeywords.filter((row) => row.keyword.toLowerCase().includes(normalizedQuery) && (intent === "all" || row.intent.toLowerCase() === intent));
     return [...filtered].sort((a, b) => {
       const left = sort === "volume" ? Number(a.volume.replace("K", "")) * (a.volume.includes("K") ? 1000 : 1) : a.difficulty;
       const right = sort === "volume" ? Number(b.volume.replace("K", "")) * (b.volume.includes("K") ? 1000 : 1) : b.difficulty;
@@ -445,8 +446,8 @@ function KeywordResearch({ data }: { data: WorkspaceData }) {
     <section className="border border-border bg-card p-4 sm:p-5">
       <form onSubmit={(event) => { event.preventDefault(); setPage(0); }} className="grid gap-3 lg:grid-cols-[1fr_178px_158px_auto] lg:items-end">
         <Field label="Seed keyword"><div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label="Seed keyword" className="pl-9" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Enter a topic or keyword" /></div></Field>
-        <Field label="Target country"><Select value={country} onValueChange={setCountry}><SelectTrigger><Globe2 className="mr-2 size-4 text-muted-foreground" /><SelectValue /></SelectTrigger><SelectContent>{[["US", "United States"], ["GB", "United Kingdom"], ["CA", "Canada"], ["AU", "Australia"], ["IN", "India"], ["DE", "Germany"], ["FR", "France"]].map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></Field>
-        <Field label="Language"><Select value={language} onValueChange={setLanguage}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[["en", "English"], ["es", "Spanish"], ["fr", "French"], ["de", "German"], ["pt", "Portuguese"]].map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></Field>
+        <Field label="Target country"><Select value={country} onValueChange={setCountry}><SelectTrigger><Globe2 className="mr-2 size-4 text-muted-foreground" /><SelectValue /></SelectTrigger><SelectContent>{([["US", "United States"], ["GB", "United Kingdom"], ["CA", "Canada"], ["AU", "Australia"], ["IN", "India"], ["DE", "Germany"], ["FR", "France"]] as const).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></Field>
+        <Field label="Language"><Select value={language} onValueChange={setLanguage}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{([["en", "English"], ["es", "Spanish"], ["fr", "French"], ["de", "German"], ["pt", "Portuguese"]] as const).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></Field>
         <Button type="submit" className="gap-2"><Search className="size-4" />Find ideas</Button>
       </form>
     </section>
@@ -466,7 +467,7 @@ function KeywordResearch({ data }: { data: WorkspaceData }) {
 }
 
 function ScoreGauge({ score }: { score: number }) {
-  return <div className="relative grid size-28 shrink-0 place-items-center rounded-full score-ring" style={{ "--score": `${score}%` } as React.CSSProperties}><div className="grid size-[88px] place-items-center rounded-full bg-card"><div className="text-center"><p className="font-display text-3xl font-bold tabular-nums">{score}</p><p className="text-[9px] text-muted-foreground">out of 100</p></div></div></div>;
+  return <div className="relative grid size-28 shrink-0 place-items-center rounded-full score-ring" style={{ "--score": `${score}%` } as CSSProperties}><div className="grid size-[88px] place-items-center rounded-full bg-card"><div className="text-center"><p className="font-display text-3xl font-bold tabular-nums">{score}</p><p className="text-[9px] text-muted-foreground">out of 100</p></div></div></div>;
 }
 
 function ContentOptimizer({ data }: { data: WorkspaceData }) {
@@ -490,7 +491,7 @@ function ContentOptimizer({ data }: { data: WorkspaceData }) {
     if (check.id === "title" && keyword && !title.toLowerCase().includes(keyword.toLowerCase())) setTitle(`${title.trim()} ${keyword}`.trim());
     if (check.id === "meta" && keyword) setMetaDescription(`${keyword}: a practical, reader-first guide with useful steps and answers.`.slice(0, 160));
     if (check.id === "opening" && keyword) setContent(`${keyword}: ${content}`.trim());
-    if (check.id === "headings") setContent(`${content}\n\n## What readers need to know\n\n`.trim());
+    if (check.id === "headings") setContent(`${content}\n\n## What readers need to know\n\n## A closer look at ${keyword || "the topic"}\n\n`.trim());
     if (check.id === "faq") setContent(`${content}\n\n## Frequently Asked Questions\n\nWhat should readers know about ${keyword || "this topic"}?\n\nAdd a useful, specific answer here.`.trim());
     toast.success("Recommendation added to your draft.");
   }
@@ -519,7 +520,7 @@ function ContentOptimizer({ data }: { data: WorkspaceData }) {
     <div className="grid items-start gap-5 xl:grid-cols-[1fr_370px]">
       <section className="min-w-0 border border-border bg-card p-4 sm:p-5">
         <div className="mb-4 flex items-center gap-2 border-b border-border pb-4"><FileText className="size-4 text-brand" /><div><h2 className="text-sm font-semibold">Page details</h2><p className="text-[10px] text-muted-foreground">Edit your draft while you review it</p></div></div>
-        <div className="grid gap-4 sm:grid-cols-2"><Field label="Target keyword"><Input value={keyword} maxLength={120} onChange={(event) => setKeyword(event.target.value)} placeholder="Add the focus phrase" /></Field><Field label="URL slug"><Input value={slug} maxLength={200} onChange={(event) => setSlug(event.target.value)} placeholder="/your-article/" /></Field><div className="sm:col-span-2"><Field label="SEO title"><Input value={title} maxLength={160} onChange={(event) => setTitle(event.target.value)} placeholder="A useful, clear title" /></Field></div><div className="sm:col-span-2"><Field label="Meta description"><Textarea rows={2} maxLength={320} value={metaDescription} onChange={(event) => setMetaDescription(event.target.value)} placeholder="Summarize what a reader will get" /><p className="text-right text-[10px] text-muted-foreground">{metaDescription.length}/160 recommended</p></Field></div><div className="sm:col-span-2"><Field label="Page content"><Textarea className="min-h-[380px] resize-y font-mono text-xs leading-6" aria-label="Content to analyze" value={content} onChange={(event) => setContent(event.target.value)} placeholder="Paste or write the page content here. Markdown headings and links are supported." helper="Your checks run on the text and metadata entered here. Nothing is fetched from a live search engine." /></Field></div></div>
+        <div className="grid gap-4 sm:grid-cols-2"><Field label="Target keyword"><Input value={keyword} maxLength={120} onChange={(event) => setKeyword(event.target.value)} placeholder="Add the focus phrase" /></Field><Field label="URL slug"><Input value={slug} maxLength={200} onChange={(event) => setSlug(event.target.value)} placeholder="/your-article/" /></Field><div className="sm:col-span-2"><Field label="SEO title"><Input value={title} maxLength={160} onChange={(event) => setTitle(event.target.value)} placeholder="A useful, clear title" /></Field></div><div className="sm:col-span-2"><Field label="Meta description"><Textarea rows={2} maxLength={320} value={metaDescription} onChange={(event) => setMetaDescription(event.target.value)} placeholder="Summarize what a reader will get" /><p className="text-right text-[10px] text-muted-foreground">{metaDescription.length}/160 recommended</p></Field></div><div className="sm:col-span-2"><Field label="Page content" helper="Your checks use only the page details and text entered here; no search-engine results are fetched."><Textarea className="min-h-[380px] resize-y font-mono text-xs leading-6" aria-label="Content to analyze" value={content} onChange={(event) => setContent(event.target.value)} placeholder="Paste or write the page content here. Markdown headings and links are supported."  /></Field></div></div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"><div className="flex items-center gap-2 text-[10px] text-muted-foreground"><ShieldCheck className="size-3.5 text-teal" />10 checks · 10 points each</div><Button onClick={() => void saveReport()} disabled={!canAnalyze || saving} className="gap-2">{saving ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />}Save SEO report</Button></div>
       </section>
 
@@ -588,14 +589,13 @@ function CompetitorAnalysis({ data }: { data: WorkspaceData }) {
     else { setSaved(saved.filter((item) => item.id !== id)); toast.success("Review removed."); }
   }
 
-  const ownTopics = analysis?.ownHeadings ?? [];
-  return <>
+    return <>
     <PageHeader page="competitors" eyebrow="PAGE CONTENT YOU CHOOSE TO PROVIDE" />
     <div className="mb-5 flex items-start gap-3 border border-warning/30 bg-secondary px-4 py-3.5"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-warning" /><div><p className="text-xs font-semibold">No competitor page is crawled</p><p className="mt-1 text-[11px] leading-5 text-muted-foreground">Live page analysis and competitor analytics are not connected. Paste text you have permission to review; this comparison only checks the headings and text you supply.</p></div></div>
     <form onSubmit={compare} className="grid items-start gap-5 xl:grid-cols-2">
       <section className="space-y-4 border border-border bg-card p-4 sm:p-5"><div className="flex items-center gap-2 border-b border-border pb-3"><span className="grid size-7 place-items-center rounded bg-brand-soft text-brand"><Target className="size-4" /></span><div><h2 className="text-sm font-semibold">Comparison details</h2><p className="text-[10px] text-muted-foreground">Share the page and keyword in focus</p></div></div><Field label="Competitor page URL" helper="We’ll keep this with your review; the page itself is not fetched."><Input type="url" inputMode="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com/article" /></Field><Field label="Target keyword"><Input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="e.g. content marketing strategy" /></Field><Field label="Your article text"><Textarea className="min-h-48 font-mono text-xs leading-5" value={ownContent} onChange={(event) => setOwnContent(event.target.value)} placeholder="# Introduction\n## Section heading\nPaste your own draft with Markdown headings" /></Field><Button type="submit" className="w-full gap-2"><BarChart3 className="size-4" />Compare outlines</Button></section>
-      <section className="space-y-4 border border-border bg-card p-4 sm:p-5"><div className="flex items-center gap-2 border-b border-border pb-3"><span className="grid size-7 place-items-center rounded bg-teal-soft text-teal"><Globe2 className="size-4" /></span><div><h2 className="text-sm font-semibold">Competitor content</h2><p className="text-[10px] text-muted-foreground">Paste article text you’re allowed to use</p></div></div><Field label="Competitor article text"><Textarea className="min-h-[300px] font-mono text-xs leading-5" value={competitorContent} onChange={(event) => setCompetitorContent(event.target.value)} placeholder="# Main heading\n## Subtopic\nPaste the provided content with Markdown headings" helper="Only headings starting with #, ## or ### are counted as outline topics." /></Field>
-        {analysis ? <div className="border-t border-border pt-4"><div className="flex items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Outline comparison</h3><p className="mt-1 text-[10px] leading-5 text-muted-foreground">{analysis.ownHeadings.length} of {analysis.competitorHeadings.length} competitor headings match exactly · based only on pasted text.</p></div><Button onClick={() => void saveAnalysis()} disabled={saving} size="sm" variant="outline" className="gap-1.5">{saving ? <LoaderCircle className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}Save review</Button></div><div className="mt-4 grid grid-cols-2 gap-3"><div className="border border-border p-3"><p className="text-[10px] font-semibold text-positive">Shared topics · {analysis.matched.length}</p><div className="mt-2 space-y-1">{analysis.matched.length ? analysis.matched.map((heading, index) => <p key={`${heading}-${index}`} className="text-[10px] text-muted-foreground">{heading}</p>) : <p className="text-[10px] leading-4 text-muted-foreground">No exact heading matches yet.</p>}</div></div><div className="border border-border p-3"><p className="text-[10px] font-semibold text-warning">Topics to review · {analysis.contentGap.length}</p><div className="mt-2 space-y-1">{analysis.contentGap.length ? analysis.contentGap.map((heading, index) => <p key={`${heading}-${index}`} className="text-[10px] text-muted-foreground">{heading}</p>) : <p className="text-[10px] leading-4 text-muted-foreground">No unmatched competitor headings in this text.</p>}</div></div></div><p className="mt-3 text-[10px] text-muted-foreground">Word count in provided competitor text: {analysis.competitorWords.toLocaleString()} · Keyword: {keyword || "not specified"}</p></div> : <div className="flex min-h-28 items-center justify-center border border-dashed border-border px-4 text-center text-xs text-muted-foreground">Your comparison will appear here after both text boxes are filled.</div>}
+      <section className="space-y-4 border border-border bg-card p-4 sm:p-5"><div className="flex items-center gap-2 border-b border-border pb-3"><span className="grid size-7 place-items-center rounded bg-teal-soft text-teal"><Globe2 className="size-4" /></span><div><h2 className="text-sm font-semibold">Competitor content</h2><p className="text-[10px] text-muted-foreground">Paste article text you’re allowed to use</p></div></div><Field label="Competitor article text" helper="Only headings starting with #, ## or ### are counted as outline topics."><Textarea className="min-h-[300px] font-mono text-xs leading-5" value={competitorContent} onChange={(event) => setCompetitorContent(event.target.value)} placeholder="# Main heading\n## Subtopic\nPaste the provided content with Markdown headings"  /></Field>
+        {analysis ? <div className="border-t border-border pt-4"><div className="flex items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Outline comparison</h3><p className="mt-1 text-[10px] leading-5 text-muted-foreground">{analysis.ownHeadings.length} of {analysis.competitorHeadings.length} competitor headings match exactly · based only on pasted text.</p></div><Button type="button" onClick={() => void saveAnalysis()} disabled={saving} size="sm" variant="outline" className="gap-1.5">{saving ? <LoaderCircle className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}Save review</Button></div><div className="mt-4 grid grid-cols-2 gap-3"><div className="border border-border p-3"><p className="text-[10px] font-semibold text-positive">Shared topics · {analysis.matched.length}</p><div className="mt-2 space-y-1">{analysis.matched.length ? analysis.matched.map((heading, index) => <p key={`${heading}-${index}`} className="text-[10px] text-muted-foreground">{heading}</p>) : <p className="text-[10px] leading-4 text-muted-foreground">No exact heading matches yet.</p>}</div></div><div className="border border-border p-3"><p className="text-[10px] font-semibold text-warning">Topics to review · {analysis.contentGap.length}</p><div className="mt-2 space-y-1">{analysis.contentGap.length ? analysis.contentGap.map((heading, index) => <p key={`${heading}-${index}`} className="text-[10px] text-muted-foreground">{heading}</p>) : <p className="text-[10px] leading-4 text-muted-foreground">No unmatched competitor headings in this text.</p>}</div></div></div><p className="mt-3 text-[10px] text-muted-foreground">Word count in provided competitor text: {analysis.competitorWords.toLocaleString()} · Keyword: {keyword || "not specified"}</p></div> : <div className="flex min-h-28 items-center justify-center border border-dashed border-border px-4 text-center text-xs text-muted-foreground">Your comparison will appear here after both text boxes are filled.</div>}
       </section>
     </form>
     <section className="mt-6 border border-border bg-card"><div className="flex items-center justify-between border-b border-border px-4 py-3"><div><h2 className="text-sm font-semibold">Saved reviews</h2><p className="mt-0.5 text-[10px] text-muted-foreground">Only reviews from your private workspace</p></div><Badge variant="outline" className="text-[9px]">{loadingSaved ? "Loading" : saved.length}</Badge></div>{saved.length ? <div className="divide-y divide-border">{saved.map((row) => { const result = row.analysis as { contentGap?: string[]; matched?: string[] } | null; return <div key={row.id} className="flex flex-wrap items-center gap-3 px-4 py-3"><div className="min-w-0 flex-1"><p className="truncate text-xs font-medium">{row.target_keyword || row.competitor_url || "Untitled competitor review"}</p><p className="mt-1 text-[10px] text-muted-foreground">{row.competitor_url || "No page URL"} · {result?.matched?.length ?? 0} shared · {result?.contentGap?.length ?? 0} topics to review</p></div><time className="text-[10px] text-muted-foreground">{new Date(row.created_at).toLocaleDateString()}</time><Button aria-label="Delete saved competitor review" title="Delete review" variant="ghost" size="icon" onClick={() => void removeSaved(row.id)}><Trash2 /></Button></div>; })}</div> : <p className="p-4 text-xs text-muted-foreground">{loadingSaved ? "Loading reviews…" : "Saved outline reviews will appear here."}</p>}</section>
@@ -614,11 +614,12 @@ function Reports({ data }: { data: WorkspaceData }) {
   };
   return <><PageHeader page="reports" eyebrow="YOUR OPTIMIZATION HISTORY" trailing={<div className="flex gap-2"><Button variant="outline" onClick={() => window.print()} disabled={data.reports.length === 0} className="print-hidden gap-2"><FileText className="size-4" />Print report</Button><Button variant="outline" onClick={exportCsv} disabled={data.reports.length === 0} className="print-hidden gap-2"><ArrowDownToLine className="size-4" />Export CSV</Button></div>} />
     <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3"><Metric icon={FileText} label="Saved reports" value={data.reports.length} note="Your saved analyses" accent="brand" /><Metric icon={Gauge} label="Latest score" value={data.reports[0]?.score != null ? `${data.reports[0].score}/100` : "—"} note={data.reports[0] ? new Date(data.reports[0].created_at).toLocaleDateString() : "Analyze content to begin"} accent="teal" /><Metric icon={Lightbulb} label="Next step" value={data.reports.length ? "Review" : "Create"} note={data.reports.length ? "Open your latest recommendations" : "Run your first content check"} accent="warning" /></div>
-    {data.reports.length ? <div className="space-y-3">{data.reports.map((report) => { const article = data.articles.find((item) => item.id === report.article_id); const recommendations = Array.isArray(report.recommendations) ? report.recommendations as string[] : []; const categories = report.category_scores && typeof report.category_scores === "object" && !Array.isArray(report.category_scores) ? Object.entries(report.category_scores as Record<string, number>) : []; return <article key={report.id} className="print-paper border border-border bg-card"><div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-5"><div className="min-w-0"><p className="truncate text-sm font-semibold">{article?.title || "Pasted content review"}</p><p className="mt-1 text-[10px] text-muted-foreground">{article?.target_keyword ? `Keyword: ${article.target_keyword} · ` : ""}{new Date(report.created_at).toLocaleString()}</p></div><div className="flex items-center gap-2"><Badge variant="outline" className="text-[9px]">Transparent content checklist</Badge><span className="font-display text-lg font-bold text-brand">{report.score}<span className="text-xs font-medium text-muted-foreground">/100</span></span></div></div><div className="grid gap-4 p-4 sm:grid-cols-[0.8fr_1.2fr] sm:p-5"><div><h3 className="text-[10px] font-semibold uppercase text-muted-foreground">Checks met</h3><div className="mt-3 flex flex-wrap gap-2">{categories.map(([id, value]) => <span key={id} className={`inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[10px] ${Number(value) === 10 ? "border-teal/20 bg-teal-soft text-teal" : "border-border bg-background text-muted-foreground"}`}>{Number(value) === 10 ? <Check className="size-3" /> : <X className="size-3" />}{id.replaceAll("-", " ")}</span>)}</div></div><div><h3 className="text-[10px] font-semibold uppercase text-muted-foreground">Prioritized recommendations</h3>{recommendations.length ? <ol className="mt-2 space-y-1.5">{recommendations.map((recommendation, index) => <li key={`${recommendation}-${index}`} className="flex gap-2 text-xs leading-5"><span className="text-brand">{index + 1}.</span>{recommendation}</li>)}</ol> : <p className="mt-2 flex items-center gap-2 text-xs text-positive"><CheckCircle2 className="size-4" />No checklist recommendations to improve.</p>}</div></div></article>; })}</div> : <EmptyState icon={FileText} title="Your first report is one review away" copy="Run the Content Optimizer to get a transparent breakdown of your page and save its recommendations." action={<Button asChild size="sm" className="gap-2"><Link to="/app/optimizer">Open content optimizer <ArrowRight /></Link></Button>} />}
+    {data.reports.length ? <div className="space-y-3">{data.reports.map((report) => { const article = data.articles.find((item) => item.id === report.article_id); const recommendations = Array.isArray(report.recommendations) ? report.recommendations as string[] : []; const categories = report.category_scores && typeof report.category_scores === "object" && !Array.isArray(report.category_scores) ? Object.entries(report.category_scores as Record<string, number>) : []; return <article key={report.id} className="print-paper border border-border bg-card"><div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-5"><div className="min-w-0"><p className="truncate text-sm font-semibold">{article?.title || "Pasted content review"}</p><p className="mt-1 text-[10px] text-muted-foreground">{article?.target_keyword ? `Keyword: ${article.target_keyword} · ` : ""}{new Date(report.created_at).toLocaleString()}</p></div><div className="flex items-center gap-2"><Badge variant="outline" className="text-[9px]">Transparent content checklist</Badge><span className="font-display text-lg font-bold text-brand">{report.score}<span className="text-xs font-medium text-muted-foreground">/100</span></span></div></div><div className="grid gap-4 p-4 sm:grid-cols-[0.8fr_1.2fr] sm:p-5"><div><h3 className="text-[10px] font-semibold uppercase text-muted-foreground">Checks met</h3><div className="mt-3 flex flex-wrap gap-2">{categories.map(([id, value]) => <span key={id} className={`inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[10px] ${Number(value) === 10 ? "border-teal/20 bg-teal-soft text-teal" : "border-border bg-background text-muted-foreground"}`}>{Number(value) === 10 ? <Check className="size-3" /> : <X className="size-3" />}{id.replaceAll("-", " ")}</span>)}</div></div><div><h3 className="text-[10px] font-semibold uppercase text-muted-foreground">Prioritized recommendations</h3>{recommendations.length ? <ol className="mt-2 space-y-1.5">{recommendations.map((recommendation, index) => <li key={`${recommendation}-${index}`} className="flex gap-2 text-xs leading-5"><span className="text-brand">{index + 1}.</span>{recommendation}</li>)}</ol> : <p className="mt-2 flex items-center gap-2 text-xs text-positive"><CircleCheck className="size-4" />No checklist recommendations to improve.</p>}</div></div></article>; })}</div> : <EmptyState icon={FileText} title="Your first report is one review away" copy="Run the Content Optimizer to get a transparent breakdown of your page and save its recommendations." action={<Button asChild size="sm" className="gap-2"><Link to="/app/optimizer">Open content optimizer <ArrowRight /></Link></Button>} />}
   </>;
 }
 
 function Settings({ data }: { data: WorkspaceData }) {
+  const fetchAiGatewayStatus = useServerFn(getAiGatewayStatus);
   const [name, setName] = useState(data.displayName);
   const [saving, setSaving] = useState(false);
   const [weeklyDigest, setWeeklyDigest] = useState(false);
@@ -630,20 +631,21 @@ function Settings({ data }: { data: WorkspaceData }) {
     void supabase.from("profiles").select("preferences").eq("user_id", data.user.id).maybeSingle().then(({ data: profile }) => {
       if (!alive) return;
       const preferences = profile?.preferences;
-      if (preferences && typeof preferences === "object" && !Array.isArray(preferences) && "weekly_digest" in preferences) setWeeklyDigest(preferences.weekly_digest === true);
+      if (preferences && typeof preferences === "object" && !Array.isArray(preferences) && "weekly_digest" in preferences) setWeeklyDigest(preferences["weekly_digest"] === true);
       setHasLoadedPreference(true);
     });
     return () => { alive = false; };
   }, [data.user.id]);
 
   useEffect(() => {
-    const fetchPublicState = async () => {
-      const { data: savedState } = await supabase.from("ai_gateway_state").select("state, safe_message").eq("id", "workspace").maybeSingle();
-      if (savedState) setAiState(savedState);
-    };
-    // The global state is intentionally service-only; the browser never reads it directly.
-    void fetchPublicState();
-  }, []);
+    let alive = true;
+    void fetchAiGatewayStatus().then((status) => {
+      if (alive) setAiState(status);
+    }).catch(() => {
+      if (alive) setAiState({ state: "unknown", safe_message: "AI access could not be checked right now." });
+    });
+    return () => { alive = false; };
+  }, [fetchAiGatewayStatus]);
 
   async function saveProfile(event: FormEvent) {
     event.preventDefault(); setSaving(true);
@@ -669,7 +671,7 @@ function Settings({ data }: { data: WorkspaceData }) {
       <form onSubmit={(event) => void saveProfile(event)} className="border border-border bg-card"><div className="border-b border-border px-4 py-3 sm:px-5"><h2 className="text-sm font-semibold">Account</h2><p className="mt-1 text-[11px] text-muted-foreground">The profile name shown in your private workspace</p></div><div className="space-y-4 p-4 sm:p-5"><Field label="Display name"><Input autoComplete="name" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" /></Field><Field label="Email address" helper="To change your sign-in email, use your account’s email settings."><Input value={data.user.email ?? ""} readOnly aria-readonly="true" /></Field><div className="flex justify-end border-t border-border pt-4"><Button disabled={saving} className="gap-2">{saving ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />}Save account</Button></div></div></form>
 
       <div className="space-y-5">
-        <section className="border border-border bg-card"><div className="border-b border-border px-4 py-3 sm:px-5"><h2 className="text-sm font-semibold">Writing preferences</h2><p className="mt-1 text-[11px] text-muted-foreground">Saved securely with your account</p></div><div className="flex items-center justify-between gap-4 px-4 py-4 sm:px-5"><div className="min-w-0"><p className="text-xs font-medium">Weekly content reminder</p><p className="mt-1 text-[10px] leading-4 text-muted-foreground">Remember this preference for future Rankora updates.</p></div><Button size="sm" variant={weeklyDigest ? "default" : "outline"} disabled={preferenceDisabled} onClick={() => void savePreferences(!weeklyDigest)} aria-pressed={weeklyDigest} className="gap-2"><span className={`size-2 rounded-full ${weeklyDigest ? "bg-brand-foreground" : "bg-muted-foreground"}`} />{weeklyDigest ? "On" : "Off"}</Button></div></section>
+        <section className="border border-border bg-card"><div className="border-b border-border px-4 py-3 sm:px-5"><h2 className="text-sm font-semibold">Writing preferences</h2><p className="mt-1 text-[11px] text-muted-foreground">Saved securely with your account</p></div><div className="flex items-center justify-between gap-4 px-4 py-4 sm:px-5"><div className="min-w-0"><Label htmlFor="weekly-digest" className="text-xs font-medium">Weekly content reminder</Label><p className="mt-1 text-[10px] leading-4 text-muted-foreground">Remember this preference for future Rankora updates.</p></div><Switch id="weekly-digest" checked={weeklyDigest} disabled={preferenceDisabled} onCheckedChange={(checked) => void savePreferences(checked)} aria-label="Weekly content reminder" /></div></section>
 
         <section className="border border-border bg-card"><div className="border-b border-border px-4 py-3 sm:px-5"><h2 className="text-sm font-semibold">Connected services</h2><p className="mt-1 text-[11px] text-muted-foreground">Provider access can be configured when available.</p></div><div className="divide-y divide-border">
           <div className="flex items-center gap-3 px-4 py-3.5 sm:px-5"><span className="grid size-8 place-items-center rounded bg-brand-soft text-brand"><Sparkles className="size-4" /></span><div className="min-w-0 flex-1"><p className="text-xs font-semibold">AI article writing</p><p className="mt-1 text-[10px] leading-4 text-muted-foreground">{aiAvailable ? "Powered by Lovable AI; your article prompts stay server-side." : aiState?.safe_message || "Writing is paused until workspace access is restored."}</p></div><Badge variant="outline" className={`text-[9px] ${aiAvailable ? "border-teal/20 bg-teal-soft text-teal" : "border-warning/30 text-warning"}`}>{aiAvailable ? "READY" : "PAUSED"}</Badge></div>

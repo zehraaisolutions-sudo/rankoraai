@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { BrandMark } from "@/components/rankora/brand";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
+import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 
 function AuthFrame({ children }: { children: ReactNode }) {
   return <main className="grid min-h-screen bg-background lg:grid-cols-[1.05fr_0.95fr]">

@@ -47,10 +47,10 @@ export function createArticleStream(request: Request, keyword: string, topic: st
 
 export function errorInfo(error: unknown) {
   const candidate = error && typeof error === "object" ? error as Record<string, unknown> : {};
-  const response = candidate.response && typeof candidate.response === "object" ? candidate.response as Record<string, unknown> : {};
-  const status = Number(candidate.statusCode ?? candidate.status ?? response.status ?? 0) || 0;
-  const message = typeof candidate.message === "string" ? candidate.message : "Article generation did not complete.";
-  const bodyText = typeof candidate.responseBody === "string" ? candidate.responseBody : "";
+  const response = candidate["response"] && typeof candidate["response"] === "object" ? candidate["response"] as Record<string, unknown> : {};
+  const status = Number(candidate["statusCode"] ?? candidate["status"] ?? response["status"] ?? 0) || 0;
+  const message = typeof candidate["message"] === "string" ? candidate["message"] : "Article generation did not complete.";
+  const bodyText = typeof candidate["responseBody"] === "string" ? candidate["responseBody"] : "";
   let bodyMessage = "";
   if (bodyText) {
     try {
@@ -58,5 +58,5 @@ export function errorInfo(error: unknown) {
       bodyMessage = parsed.error?.message ?? parsed.message ?? "";
     } catch { bodyMessage = ""; }
   }
-  return { status, safeMessage: (bodyMessage || message).replace(/[\u0000-\u001f]/g, " ").slice(0, 360), code: typeof candidate.code === "string" ? candidate.code : "" };
+  return { status, safeMessage: (bodyMessage || message).replace(/[\u0000-\u001f]/g, " ").slice(0, 360), code: typeof candidate["code"] === "string" ? candidate["code"] : "" };
 }

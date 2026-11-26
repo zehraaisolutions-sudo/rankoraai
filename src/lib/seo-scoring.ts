@@ -23,7 +23,7 @@ export function scoreContent(input: {
   const keywordPattern = keyword.trim() ? new RegExp(escaped(keyword.trim()), "i") : null;
   const wordCount = countWords(content);
   const headings = Array.from(content.matchAll(/^#{2,3}\s+.+|^(.+)\n(?:={3,}|-{3,})$/gm)).length;
-  const links = Array.from(content.matchAll(/\[[^\]]+\]\((https?:\/\/[^\s)]+)\)/g), (match) => match[1]);
+  const links = Array.from(content.matchAll(/\[[^\]]+\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g), (match) => match[1]);
   const mentionCount = keyword.trim() ? (content.match(new RegExp(escaped(keyword.trim()), "gi"))?.length ?? 0) : 0;
   const density = wordCount > 0 ? mentionCount / wordCount : 0;
   const earlyText = content.split(/\s+/).slice(0, 100).join(" ");
@@ -37,8 +37,8 @@ export function scoreContent(input: {
     { id: "headings", label: "Section structure", points: 10, passed: headings >= 2, detail: "The article has at least two second- or third-level headings.", recommendation: "Break the article into at least two clearly named H2 or H3 sections." },
     { id: "length", label: "Substantial content", points: 10, passed: wordCount >= 600, detail: "The article includes at least 600 words of editable body copy.", recommendation: "Build out useful examples and answers until the article reaches 600 words." },
     { id: "coverage", label: "Natural keyword coverage", points: 10, passed: !!keywordPattern && mentionCount >= 2 && density <= 0.015, detail: "The target phrase appears at least twice without exceeding 1.5% of body words.", recommendation: "Use the target phrase where it helps, but keep its frequency below 1.5% of body words." },
-    { id: "internal-links", label: "Internal links", points: 10, passed: links.some((href) => href && !/^https?:\/\/(?:www\.)?[^/]+\.[^/]+\/.+/i.test(href)), detail: "At least one linked destination appears to point within your own site.", recommendation: "Add a relevant internal link to another page on your own site." },
-    { id: "external-links", label: "External references", points: 10, passed: links.some((href) => !!href), detail: "At least one linked web destination is present.", recommendation: "Add a trustworthy external reference where it supports a factual claim." },
+    { id: "internal-links", label: "Internal links", points: 10, passed: links.some((href) => href?.startsWith("/")), detail: "At least one site-relative destination is linked.", recommendation: "Add a relevant internal link to another page on your own site." },
+    { id: "external-links", label: "External references", points: 10, passed: links.some((href) => !!href && /^https?:\/\//.test(href)), detail: "At least one external web destination is linked.", recommendation: "Add a trustworthy external reference where it supports a factual claim." },
     { id: "faq", label: "Reader questions", points: 10, passed: /(^|\n)#{1,3}\s+(faq|frequently asked questions|common questions)/im.test(content), detail: "A FAQ or reader-questions section is included.", recommendation: "Add a short FAQ that answers real questions a reader would ask." },
     { id: "readability", label: "Sentence readability", points: 10, passed: avgSentenceWords <= 24 && wordCount > 0, detail: "Average sentence length is no more than 24 words.", recommendation: "Shorten long sentences so the average stays at 24 words or fewer." },
   ];
