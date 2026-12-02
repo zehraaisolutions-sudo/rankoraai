@@ -339,20 +339,29 @@ function ArticleWriter({ data }: { data: WorkspaceData }) {
     return () => window.clearTimeout(timer);
   }, [articleId, dirty, title, keyword, metaDescription, slug, content, data]);
 
+  function populateDraft(text: string) {
+    const field = (name: string) => text.match(new RegExp(`^${name}:\\s*(.+)$`, "im"))?.[1]?.trim() ?? "";
+    const generatedTitle = field("TITLE").replace(/^['"“”]|['"“”]$/g, "");
+    const generatedBody = text.replace(/^(?:TITLE|META|SLUG|PRIMARY KEYWORD):[^\n]*\n?/gim, "").replace(/^#\s+.*\n?/m, "").trim();
+    setTitle(generatedTitle || topic.trim());
+    setMetaDescription(field("META"));
+    setSlug(field("SLUG") || `/${keyword.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}/`);
+    setContent(generatedBody);
+    setArticleId(null);
+    setDirty(false);
+  }
+
   async function generate() {
     if (keyword.trim().length < 2 || topic.trim().length < 5) { toast.error("Add a target keyword and a more detailed article topic."); return; }
     setGenerating(true);
     try {
       const response = await callGenerate({ data: { keyword, topic, intent: intent as "Informational" | "Commercial" | "Transactional" | "Navigational", audience, language, country, tone, wordCount } });
-      const text = response.text;
-      const field = (name: string) => text.match(new RegExp(`^${name}:\\s*(.+)$`, "im"))?.[1]?.trim() ?? "";
-      const generatedTitle = field("TITLE").replace(/^['"“”]|['"“”]$/g, "");
-      const generatedBody = text.replace(/^(?:TITLE|META|SLUG|PRIMARY KEYWORD):[^\n]*\n?/gim, "").replace(/^#\s+.*\n?/m, "").trim();
-      setTitle(generatedTitle || topic.trim());
-      setMetaDescription(field("META"));
-      setSlug(field("SLUG") || `/${keyword.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}/`);
-      setContent(generatedBody);
-      setArticleId(null); setDirty(false);
+      if (response.error) {
+        if (response.text.trim()) populateDraft(response.text);
+        toast.error(response.error);
+        return;
+      }
+      populateDraft(response.text);
       toast.success("Your article draft is ready to edit.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Article generation failed. Your draft settings are still here.");
@@ -458,7 +467,7 @@ function KeywordResearch({ data }: { data: WorkspaceData }) {
     </div>
 
     <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-1 overflow-x-auto pb-1" role="group" aria-label="Filter keywords by search intent">{[["all", "All ideas"], ["informational", "Informational"], ["commercial", "Commercial"], ["transactional", "Transactional"]].map(([value, label]) => <Button key={value} type="button" size="sm" variant={intent === value ? "secondary" : "ghost"} onClick={() => { setIntent(value); setPage(0); }} className="h-8 shrink-0 px-3 text-xs">{label}</Button>)}</div>
+      <div className="flex items-center gap-1 overflow-x-auto pb-1" role="group" aria-label="Filter keywords by search intent">{([["all", "All ideas"], ["informational", "Informational"], ["commercial", "Commercial"], ["transactional", "Transactional"]] as const).map(([value, label]) => <Button key={value} type="button" size="sm" variant={intent === value ? "secondary" : "ghost"} onClick={() => { setIntent(value); setPage(0); }} className="h-8 shrink-0 px-3 text-xs">{label}</Button>)}</div>
       <div className="flex items-center gap-2 text-xs text-muted-foreground"><SlidersHorizontal className="size-4" /><span>Sort by</span><Select value={sort} onValueChange={(value) => setSort(value as "volume" | "difficulty")}><SelectTrigger aria-label="Sort keyword suggestions" className="h-8 w-[145px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="volume">Search volume</SelectItem><SelectItem value="difficulty">Difficulty</SelectItem></SelectContent></Select></div>
     </div>
 
@@ -612,7 +621,7 @@ function Reports({ data }: { data: WorkspaceData }) {
     const csv = rows.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\r\n");
     downloadText("rankora-seo-reports.csv", csv, "text/csv;charset=utf-8");
   };
-  return <><PageHeader page="reports" eyebrow="YOUR OPTIMIZATION HISTORY" trailing={<div className="flex gap-2"><Button variant="outline" onClick={() => window.print()} disabled={data.reports.length === 0} className="print-hidden gap-2"><FileText className="size-4" />Print report</Button><Button variant="outline" onClick={exportCsv} disabled={data.reports.length === 0} className="print-hidden gap-2"><ArrowDownToLine className="size-4" />Export CSV</Button></div>} />
+  return <><PageHeader page="reports" eyebrow="YOUR OPTIMIZATION HISTORY" trailing={<div className="flex gap-2"><Button variant="outline" onClick={() => window.print()} disabled={data.reports.length === 0} className="print-hidden gap-2"><FileText className="size-4" />Print / save PDF</Button><Button variant="outline" onClick={exportCsv} disabled={data.reports.length === 0} className="print-hidden gap-2"><ArrowDownToLine className="size-4" />Export CSV</Button></div>} />
     <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3"><Metric icon={FileText} label="Saved reports" value={data.reports.length} note="Your saved analyses" accent="brand" /><Metric icon={Gauge} label="Latest score" value={data.reports[0]?.score != null ? `${data.reports[0].score}/100` : "—"} note={data.reports[0] ? new Date(data.reports[0].created_at).toLocaleDateString() : "Analyze content to begin"} accent="teal" /><Metric icon={Lightbulb} label="Next step" value={data.reports.length ? "Review" : "Create"} note={data.reports.length ? "Open your latest recommendations" : "Run your first content check"} accent="warning" /></div>
     {data.reports.length ? <div className="space-y-3">{data.reports.map((report) => { const article = data.articles.find((item) => item.id === report.article_id); const recommendations = Array.isArray(report.recommendations) ? report.recommendations as string[] : []; const categories = report.category_scores && typeof report.category_scores === "object" && !Array.isArray(report.category_scores) ? Object.entries(report.category_scores as Record<string, number>) : []; return <article key={report.id} className="print-paper border border-border bg-card"><div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-5"><div className="min-w-0"><p className="truncate text-sm font-semibold">{article?.title || "Pasted content review"}</p><p className="mt-1 text-[10px] text-muted-foreground">{article?.target_keyword ? `Keyword: ${article.target_keyword} · ` : ""}{new Date(report.created_at).toLocaleString()}</p></div><div className="flex items-center gap-2"><Badge variant="outline" className="text-[9px]">Transparent content checklist</Badge><span className="font-display text-lg font-bold text-brand">{report.score}<span className="text-xs font-medium text-muted-foreground">/100</span></span></div></div><div className="grid gap-4 p-4 sm:grid-cols-[0.8fr_1.2fr] sm:p-5"><div><h3 className="text-[10px] font-semibold uppercase text-muted-foreground">Checks met</h3><div className="mt-3 flex flex-wrap gap-2">{categories.map(([id, value]) => <span key={id} className={`inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[10px] ${Number(value) === 10 ? "border-teal/20 bg-teal-soft text-teal" : "border-border bg-background text-muted-foreground"}`}>{Number(value) === 10 ? <Check className="size-3" /> : <X className="size-3" />}{id.replaceAll("-", " ")}</span>)}</div></div><div><h3 className="text-[10px] font-semibold uppercase text-muted-foreground">Prioritized recommendations</h3>{recommendations.length ? <ol className="mt-2 space-y-1.5">{recommendations.map((recommendation, index) => <li key={`${recommendation}-${index}`} className="flex gap-2 text-xs leading-5"><span className="text-brand">{index + 1}.</span>{recommendation}</li>)}</ol> : <p className="mt-2 flex items-center gap-2 text-xs text-positive"><CircleCheck className="size-4" />No checklist recommendations to improve.</p>}</div></div></article>; })}</div> : <EmptyState icon={FileText} title="Your first report is one review away" copy="Run the Content Optimizer to get a transparent breakdown of your page and save its recommendations." action={<Button asChild size="sm" className="gap-2"><Link to="/app/optimizer">Open content optimizer <ArrowRight /></Link></Button>} />}
   </>;

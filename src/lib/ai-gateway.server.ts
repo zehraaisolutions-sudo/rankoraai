@@ -61,9 +61,6 @@ export async function generateArticleText(brief: ArticleBrief): Promise<ArticleG
       else if (event.type === "response.refusal.done" && !refusal) refusal = event.refusal;
       else if (event.type === "response.incomplete") {
         return { text, runId, error: "The article stopped before it finished. The text received so far is still available to edit.", errorCode: "incomplete", persistentState: null };
-      } else if (event.type === "response.failed") {
-        const message = event.response.error?.message;
-        return { text, runId, error: safeText(message || "The article request did not complete. Review any partial text before trying again."), errorCode: "operation_failed", persistentState: null };
       }
     }
 

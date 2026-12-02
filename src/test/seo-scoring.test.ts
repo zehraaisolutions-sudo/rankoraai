@@ -3,11 +3,11 @@ import { scoreContent } from "@/lib/seo-scoring";
 
 describe("transparent content scoring rules", () => {
   const longArticle = [
-    "A useful opening about indoor gardening gives readers a clear start. This guide shares practical steps and examples.",
+    "A useful opening about indoor gardening gives readers a clear start. This indoor gardening guide shares practical steps and examples.",
     "## Prepare a bright growing area\nChoose a safe place with steady light. [Read our growing guide](/growing).",
     "## Choose a suitable plant\nStart with an easy variety and water carefully. [University extension reference](https://example.org/plants).",
     "## Frequently Asked Questions\nAnswer common questions with useful, short advice.",
-    ...Array.from({ length: 60 }, (_, index) => `A practical reader-friendly paragraph about indoor gardening introduces useful care steps and thoughtful examples. Section ${index + 1}.`),
+    ...Array.from({ length: 60 }, (_, index) => `Thoughtful growers benefit from practical soil advice and careful examples. Section ${index + 1}.`),
   ].join("\n\n");
 
   it("awards 10 points for each of its 10 passing checks", () => {

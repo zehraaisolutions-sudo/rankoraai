@@ -31,3 +31,4 @@ use the editor.
 
 - Keep the marketing pages public and place the SEO workspace under `/app` with one shared, auth-aware shell, preserving public discoverability without exposing private work.
 - Store user profiles and SEO records in Lovable Cloud with owner-scoped row policies; keep workspace-wide AI access blocks in persistent server-only state so denials survive sessions and restarts.
+- Keep AI Gateway calls inside server-only helpers and stream them to completion; let the Gateway SDK own authentication and safe retries while persistent policy blocks prevent unauthorized replays.
